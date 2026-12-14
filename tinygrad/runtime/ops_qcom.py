@@ -243,9 +243,16 @@ def fibers_per_sp(dev:str) -> int:
   try: return mesa.fd_dev_info(mesa.struct_fd_dev_id(int(Device.renderer_for(dev).target.arch.split(',')[0][1:]), 0)).fibers_per_sp or 128 * 16
   except (ValueError, AttributeError): return 128 * 16
 
+def _is_ir3_lib(lib:bytes) -> bool:
+  v_sz, cs_sz = ctypes.sizeof(mesa.struct_ir3_shader_variant), ctypes.sizeof(mesa.struct_ir3_const_state)
+  if len(lib) < v_sz + cs_sz: return False
+  v = mesa.struct_ir3_shader_variant.from_buffer_copy(lib)
+  return (v.type == mesa.MESA_SHADER_COMPUTE and v.info.size > 0 and
+          v_sz + cs_sz + v.imm_state.count * 4 + v.info.size == len(lib))
+
 class QCOMProgramData:
   def __init__(self, dev:str, obj:TinyELF):
-    self.signature, self.name, self.NIR = obj.signature, obj.name, isinstance(Device.renderer_for(dev), IR3Renderer)
+    self.signature, self.name, self.NIR = obj.signature, obj.name, _is_ir3_lib(obj.lib)
 
     if self.NIR:
       from tinygrad.runtime.support.compiler_mesa import IR3Compiler

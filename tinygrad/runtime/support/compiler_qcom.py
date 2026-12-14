@@ -35,8 +35,9 @@ class QCOMCompiler(Compiler):
     return self._process
 
   def __del__(self):
-    if platform.machine() == "aarch64": llvm_qcom.cl_compiler_destroy_llvm_instance(self.llvm_inst)
-    elif self._process is not None: self._process.kill()
+    if platform.machine() == "aarch64":
+      if hasattr(self, "llvm_inst"): llvm_qcom.cl_compiler_destroy_llvm_instance(self.llvm_inst)
+    elif getattr(self, "_process", None) is not None: self._process.kill()
 
   def __reduce__(self): return QCOMCompiler, (self.arch,)
 
